@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: morikon <leafpmpmp@gmail.com>
+Date: Sat, 24 Oct 2026 17:40:09 +0800
+Subject: riscv: dts: sophgo: Add xtheadvector to the CV18xx devicetree
+
+The main C906 core of the CV1800B, CV1812H, SG2000 and SG2002 has
+the T-Head vector unit (XTheadVector, VLEN 128). The CPU node does not
+declare it, so Linux does not let user space use it.
+
+Add "xtheadvector" and thead,vlenb, as the Allwinner D1s devicetree
+does for the same core.
+
+Signed-off-by: morikon <leafpmpmp@gmail.com>
+---
+ arch/riscv/boot/dts/sophgo/cv180x-cpus.dtsi | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/arch/riscv/boot/dts/sophgo/cv180x-cpus.dtsi b/arch/riscv/boot/dts/sophgo/cv180x-cpus.dtsi
+index 93fd9e4..1703092 100644
+--- a/arch/riscv/boot/dts/sophgo/cv180x-cpus.dtsi
++++ b/arch/riscv/boot/dts/sophgo/cv180x-cpus.dtsi
+@@ -24,7 +24,8 @@
+ 			riscv,isa = "rv64imafdc";
+ 			riscv,isa-base = "rv64i";
+ 			riscv,isa-extensions = "i", "m", "a", "f", "d", "c", "zicntr", "zicsr",
+-					       "zifencei", "zihpm";
++					       "zifencei", "zihpm", "xtheadvector";
++			thead,vlenb = <16>;
+ 
+ 			cpu0_intc: interrupt-controller {
+ 				compatible = "riscv,cpu-intc";
+-- 
+Armbian
+

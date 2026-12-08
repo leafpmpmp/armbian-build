@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: morikon <leafpmpmp@gmail.com>
+Date: Sat, 24 Oct 2026 17:40:09 +0800
+Subject: riscv: Do not report GhostWrite on the T-Head C906
+
+GhostWrite affects the vector stores of the T-Head C910 and C920 [1].
+The C906 uses the virtual address for the same stores. On the SG2000,
+vse128.v (0x10028027) to an unmapped address raises SIGSEGV. Thus the
+C906 is not affected.
+
+The errata probe cannot tell the T-Head cores apart: all report marchid
+0 and mimpid 0. Thus Linux disables XTheadVector on all C906 SoCs, for
+example the Allwinner D1 and the Sophgo CV18xx, unless mitigations=off.
+
+Use the CPU compatible, as suggested in the review of the GhostWrite
+patch [2]. If all harts are "thead,c906", report "Not affected" and
+keep XTheadVector.
+
+Link: https://ghostwriteattack.com/riscover_ccs25.pdf [1]
+Link: https://lore.kernel.org/all/20240916-pretext-freehand-20dca1376cd4@spud/ [2]
+Signed-off-by: morikon <leafpmpmp@gmail.com>
+---
+ arch/riscv/kernel/bugs.c | 27 +++++++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/arch/riscv/kernel/bugs.c b/arch/riscv/kernel/bugs.c
+index e5758e3..2ccba21 100644
+--- a/arch/riscv/kernel/bugs.c
++++ b/arch/riscv/kernel/bugs.c
+@@ -5,6 +5,7 @@
+ 
+ #include <linux/cpu.h>
+ #include <linux/device.h>
++#include <linux/of.h>
+ #include <linux/sysfs.h>
+ 
+ #include <asm/bugs.h>
+@@ -17,6 +18,29 @@ void ghostwrite_set_vulnerable(void)
+ 	ghostwrite_state = VULNERABLE;
+ }
+ 
++/*
++ * The errata probe cannot tell the T-Head C9xx cores apart: all report marchid
++ * and mimpid 0. GhostWrite affects the C910 and C920. The C906 faults on the
++ * affected vector stores, so exempt it by its devicetree compatible.
++ */
++static bool ghostwrite_all_harts_c906(void)
++{
++	struct device_node *np;
++	bool c906;
++	int cpu;
++
++	for_each_possible_cpu(cpu) {
++		np = of_cpu_device_node_get(cpu);
++		c906 = np && of_device_is_compatible(np, "thead,c906");
++		of_node_put(np);
++
++		if (!c906)
++			return false;
++	}
++
++	return true;
++}
++
+ /*
+  * Vendor extension alternatives will use the value set at the time of boot
+  * alternative patching, thus this must be called before boot alternatives are
+@@ -26,6 +50,9 @@ void ghostwrite_set_vulnerable(void)
+  */
+ bool ghostwrite_enable_mitigation(void)
+ {
++	if (ghostwrite_state == VULNERABLE && ghostwrite_all_harts_c906())
++		ghostwrite_state = UNAFFECTED;
++
+ 	if (IS_ENABLED(CONFIG_RISCV_ISA_XTHEADVECTOR) &&
+ 	    ghostwrite_state == VULNERABLE && !cpu_mitigations_off()) {
+ 		disable_xtheadvector();
+-- 
+Armbian
+
